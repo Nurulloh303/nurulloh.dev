@@ -4,7 +4,7 @@ import { readingTime, slugify } from "@/lib/utils";
 
 export type ContentType = "projects" | "posts" | "skills" | "services" | "testimonials" | "experiences";
 
-type ContentItem = Record<string, unknown>;
+type ContentItem = { id: string };
 
 const memoryStore: Record<ContentType, ContentItem[]> = {
   projects: [...projects],
@@ -23,6 +23,21 @@ const prismaModelMap: Record<ContentType, string> = {
   testimonials: "testimonial",
   experiences: "experience",
 };
+
+const canUseDatabase = Boolean(process.env.DATABASE_URL);
+
+type PrismaModelApi = {
+  findMany: (args?: unknown) => Promise<Record<string, unknown>[]>;
+  findUnique: (args: unknown) => Promise<Record<string, unknown> | null>;
+  create: (args: unknown) => Promise<Record<string, unknown>>;
+  update: (args: unknown) => Promise<Record<string, unknown>>;
+  delete: (args: unknown) => Promise<Record<string, unknown>>;
+};
+
+function getModel(type: ContentType): PrismaModelApi {
+  const modelName = prismaModelMap[type];
+  return (prisma as unknown as Record<string, PrismaModelApi>)[modelName];
+}
 
 function normalize(type: ContentType, payload: Record<string, unknown>) {
   const id = String(payload.id ?? crypto.randomUUID());
@@ -117,10 +132,11 @@ function prismaData(type: ContentType, payload: Record<string, unknown>) {
 }
 
 export async function getCollection(type: ContentType) {
-  const modelName = prismaModelMap[type];
+  if (!canUseDatabase) return memoryStore[type];
+  const model = getModel(type);
 
   try {
-    const data = await (prisma as any)[modelName].findMany({ orderBy: { createdAt: "desc" } });
+    const data = await model.findMany({ orderBy: { createdAt: "desc" } });
     return data.map((item: Record<string, unknown>) => ({
       ...item,
       createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : item.createdAt,
@@ -132,10 +148,11 @@ export async function getCollection(type: ContentType) {
 }
 
 export async function getCollectionItem(type: ContentType, id: string) {
-  const modelName = prismaModelMap[type];
+  if (!canUseDatabase) return memoryStore[type].find((entry) => String(entry.id) === id) ?? null;
+  const model = getModel(type);
 
   try {
-    const item = await (prisma as any)[modelName].findUnique({ where: { id } });
+    const item = await model.findUnique({ where: { id } });
     return item ?? null;
   } catch {
     return memoryStore[type].find((entry) => String(entry.id) === id) ?? null;
@@ -143,11 +160,16 @@ export async function getCollectionItem(type: ContentType, id: string) {
 }
 
 export async function createCollectionItem(type: ContentType, payload: Record<string, unknown>) {
-  const modelName = prismaModelMap[type];
+  if (!canUseDatabase) {
+    const normalized = normalize(type, payload);
+    memoryStore[type].unshift(normalized);
+    return { ok: true, data: normalized, warning: "Database unavailable, stored in memory." };
+  }
+  const model = getModel(type);
   const normalized = normalize(type, payload);
 
   try {
-    const created = await (prisma as any)[modelName].create({ data: prismaData(type, payload) });
+    const created = await model.create({ data: prismaData(type, payload) });
     return { ok: true, data: created };
   } catch {
     memoryStore[type].unshift(normalized);
@@ -156,10 +178,17 @@ export async function createCollectionItem(type: ContentType, payload: Record<st
 }
 
 export async function updateCollectionItem(type: ContentType, id: string, payload: Record<string, unknown>) {
-  const modelName = prismaModelMap[type];
+  if (!canUseDatabase) {
+    const index = memoryStore[type].findIndex((entry) => String(entry.id) === id);
+    if (index === -1) return { ok: false, error: "Item not found" };
+    const merged = normalize(type, { ...memoryStore[type][index], ...payload, id });
+    memoryStore[type][index] = merged;
+    return { ok: true, data: merged, warning: "Database unavailable, updated in memory." };
+  }
+  const model = getModel(type);
 
   try {
-    const updated = await (prisma as any)[modelName].update({ where: { id }, data: prismaData(type, payload) });
+    const updated = await model.update({ where: { id }, data: prismaData(type, payload) });
     return { ok: true, data: updated };
   } catch {
     const index = memoryStore[type].findIndex((entry) => String(entry.id) === id);
@@ -171,10 +200,16 @@ export async function updateCollectionItem(type: ContentType, id: string, payloa
 }
 
 export async function deleteCollectionItem(type: ContentType, id: string) {
-  const modelName = prismaModelMap[type];
+  if (!canUseDatabase) {
+    const next = memoryStore[type].filter((entry) => String(entry.id) !== id);
+    if (next.length === memoryStore[type].length) return { ok: false, error: "Item not found" };
+    memoryStore[type] = next;
+    return { ok: true, warning: "Database unavailable, deleted in memory." };
+  }
+  const model = getModel(type);
 
   try {
-    await (prisma as any)[modelName].delete({ where: { id } });
+    await model.delete({ where: { id } });
     return { ok: true };
   } catch {
     const next = memoryStore[type].filter((entry) => String(entry.id) !== id);

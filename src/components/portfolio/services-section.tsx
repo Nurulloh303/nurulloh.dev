@@ -17,7 +17,9 @@ export function ServicesSection() {
 
       <div className="mt-10 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {services.map((service, idx) => {
-          const LucideIcon = (Icons as Record<string, React.ComponentType<{ className?: string }>>)[service.icon] ?? Icons.Server;
+          const LucideIcon =
+            (Icons as unknown as Record<string, React.ElementType<{ className?: string }>>)[service.icon] ??
+            Icons.Server;
 
           return (
             <motion.article

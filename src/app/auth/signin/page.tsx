@@ -1,14 +1,12 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 export default function SignInPage() {
   const router = useRouter();
-  const params = useSearchParams();
-
-  const callbackUrl = params.get("callbackUrl") || "/dashboard";
+  const callbackUrl = "/dashboard";
   const [email, setEmail] = useState("admin@nurulloh.dev");
   const [password, setPassword] = useState("nurulloh123");
   const [error, setError] = useState<string | null>(null);
