@@ -76,6 +76,7 @@ export function PortfolioShell() {
           <nav className="hidden items-center gap-5 text-xs uppercase tracking-[0.2em] text-slate-300 md:flex">
             <a href="#projects">Projects</a>
             <a href="#services">Services</a>
+            <a href="/kurs/backend">Kurs</a>
             <a href="#experience">Experience</a>
             <a href="#terminal">Terminal</a>
             <a href="#contact">Contact</a>

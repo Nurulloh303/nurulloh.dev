@@ -4,11 +4,11 @@ import { blogPosts } from "@/lib/seed-data";
 import { siteConfig } from "@/lib/site-config";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const staticRoutes: MetadataRoute.Sitemap = ["", "/projects", "/blog", "/terminal", "/auth/signin"].map((route) => ({
+  const staticRoutes: MetadataRoute.Sitemap = ["", "/projects", "/blog", "/terminal", "/kurs/backend", "/auth/signin"].map((route) => ({
     url: `${siteConfig.url}${route}`,
     lastModified: new Date(),
     changeFrequency: "weekly",
-    priority: route === "" ? 1 : 0.8,
+    priority: route === "" ? 1 : route === "/kurs/backend" ? 0.9 : 0.8,
   }));
 
   const postRoutes: MetadataRoute.Sitemap = blogPosts.map((post) => ({
